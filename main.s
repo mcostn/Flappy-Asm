@@ -29,6 +29,7 @@ oldt: .zero 64
 newt: .zero 64
 sbuf: .zero HEIGHT * WIDTH
 ibuf: .zero 1
+initialized: .zero 1
 
 playerx: .zero 8
 playery: .zero 8
@@ -411,6 +412,10 @@ init:
     lea rdi, [clean_screen]
     call printf
 
+    mov al, byte ptr [initialized]
+    test al, al
+    jnz init_set_vars
+
     # Enable raw mode
     mov rdi, 0
     lea rsi, [oldt]
@@ -446,13 +451,15 @@ init:
     mov rdi, rax
     call srandom
 
-    mov qword ptr [playerx], 10
-    mov qword ptr [playery], 10
-    mov qword ptr [fallf], 0
-    mov qword ptr [score], 0
-    call reset_pipes
+    init_set_vars:
+        mov qword ptr [playerx], 10
+        mov qword ptr [playery], 10
+        mov qword ptr [fallf], 0
+        mov qword ptr [score], 0
+        call reset_pipes
 
-    mov byte ptr [game_over], 0
+        mov byte ptr [game_over], 0
+        mov byte ptr [initialized], 1
 
     ret
 
