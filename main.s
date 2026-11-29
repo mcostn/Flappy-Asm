@@ -24,10 +24,16 @@
 .set PIPEW, 12
 .set PIPEGAP, PLAYERH + 4
 
+.set COLOR_NONE, 0
+.set COLOR_GREEN, 1
+.set COLOR_YELLOW, 2
+.set COLOR_COUNT, 3
+
 .section .bss
 oldt: .zero 64
 newt: .zero 64
 sbuf: .zero HEIGHT * WIDTH
+cbuf: .zero HEIGHT * WIDTH
 ibuf: .zero 1
 initialized: .zero 1
 
@@ -46,6 +52,9 @@ score: .zero 8
 fallf: .zero 8 # fall frame counter
 
 .section .data
+green_color: .asciz "\033[32m"
+yellow_color: .asciz, "\033[33m"
+reset_color: .asciz "\033[0m"
 clean_screen: .asciz "\033[2J"
 show_cursor: .asciz "\033[?25h"
 hide_cursor: .asciz "\033[?25l"
@@ -70,6 +79,7 @@ main:
         call update_pipes
 
         call clear_sbuf
+        call clear_cbuf
         call draw_pipes
         call draw_player
         call render_sbuf
@@ -275,6 +285,7 @@ draw_player:
     mov rdx, PLAYERW
     mov rcx, PLAYERH
     mov r8, 'X'
+    mov r9, COLOR_YELLOW
     call draw_rect
     ret
 
@@ -285,6 +296,7 @@ draw_pipes:
     mov rdx, PIPEW
     mov rcx, [pipey]
     mov r8, '0'
+    mov r9, COLOR_GREEN
     call draw_rect
 
     # Bottom pipe
@@ -295,11 +307,12 @@ draw_pipes:
     mov rcx, HEIGHT
     sub rcx, [pipey]
     mov r8, '0'
+    mov r9, COLOR_GREEN
     call draw_rect
 
     ret
 
-# rdi - x, rsi - y, rdx - width, rcx - height, r8 - char
+# rdi - x, rsi - y, rdx - width, rcx - height, r8 - char, r9 - color
 draw_rect:
     mov r10, rdx # width
     mov r11, rcx # height
@@ -321,6 +334,7 @@ draw_rect:
             mov rsi, r15
             add rsi, r13
             mov rdx, r8
+            mov rcx, r9
             call draw_at
 
             inc r12
@@ -333,7 +347,7 @@ draw_rect:
     draw_rect_end:
         ret
 
-# rdi - x, rsi - y, rdx - char
+# rdi - x, rsi - y, rdx - char, rcx - color
 draw_at:
     push rbx
     cmp rdi, 0
@@ -344,11 +358,16 @@ draw_at:
     jl draw_at_end
     cmp rsi, HEIGHT
     jge draw_at_end
+    cmp rcx, 0
+    jl draw_at_end
+    cmp rcx, COLOR_COUNT
+    jge draw_at_end
 
     mov rbx, rsi
     imul rbx, WIDTH
     add rbx, rdi
     mov byte ptr [sbuf + rbx], dl
+    mov byte ptr [cbuf + rbx], cl
 
     draw_at_end:
         pop rbx
@@ -366,8 +385,32 @@ render_sbuf:
         cmp r12, HEIGHT*WIDTH
         jge render_sbuf_end
 
-        mov rdi, [sbuf + r12]
-        call putchar
+        movzx r15, byte ptr [cbuf + r12]
+
+        cmp r15, COLOR_GREEN
+        je render_sbuf_loop_green
+
+        cmp r15, COLOR_YELLOW
+        je render_sbuf_loop_yellow
+
+        jmp render_sbuf_loop_char
+
+        render_sbuf_loop_green:
+            lea rdi, [green_color]
+            call printf
+            jmp render_sbuf_loop_char
+
+        render_sbuf_loop_yellow:
+            lea rdi, [yellow_color]
+            call printf
+            jmp render_sbuf_loop_char
+
+        render_sbuf_loop_char:
+            mov rdi, [sbuf + r12]
+            call putchar
+
+        lea rdi, [reset_color]
+        call printf
 
         inc r12
         inc r14
@@ -399,6 +442,12 @@ clear_sbuf:
     rep stosb
     ret
 
+clear_cbuf:
+    mov al, COLOR_NONE
+    lea rdi, [cbuf]
+    mov ecx, HEIGHT * WIDTH
+    rep stosb
+    ret
 
 init:
     lea rdi, [hide_cursor]
