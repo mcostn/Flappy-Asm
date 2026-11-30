@@ -49,6 +49,7 @@ aabb1: .zero 32 # x y w h
 aabb2: .zero 32 # x y w h
 
 score: .zero 8
+high_score: .zero 8
 fallf: .zero 8 # fall frame counter
 
 .section .data
@@ -60,8 +61,8 @@ show_cursor: .asciz "\033[?25h"
 hide_cursor: .asciz "\033[?25l"
 cursor_to_home: .asciz "\033[H"
 set_cursor: .asciz "\033[%i:%if"
-ui_str: .asciz "score: %u\nk - jump\nq - quit\n"
-game_over_str: .asciz "Game Over!\nscore: %u\nr - restart\nq - quit\n"
+ui_str:         .asciz "score: %u, high score: %u\nk - jump\nq - quit\n"
+game_over_str: .asciz "Game Over!                \nscore: %u, high score: %u\nr - restart\nq - quit\n"
 
 .section .text
 main:
@@ -177,6 +178,13 @@ update_player:
         je check_fall
         mov byte ptr [increased_score], 1
         inc qword ptr [score]
+
+        mov rax, qword ptr [score]
+        cmp qword ptr [high_score], rax
+        jge update_player_end
+
+        mov qword ptr [high_score], rax
+
         jmp update_player_end
 
     fall:
@@ -275,6 +283,7 @@ draw_ui:
 
     draw_ui_print:
         mov rsi, [score]
+        mov rdx, [high_score]
         call printf
 
     ret
